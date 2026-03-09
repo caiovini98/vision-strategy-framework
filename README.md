@@ -1,20 +1,75 @@
-# Introduction 
-TODO: Give a short introduction of your project. Let this section explain the objectives or the motivation behind this project. 
+# SF - Monitoramento Inteligente
 
-# Getting Started
-TODO: Guide users through getting your code up and running on their own system. In this section you can talk about:
-1.	Installation process
-2.	Software dependencies
-3.	Latest releases
-4.	API references
+## Visão geral do projeto
 
-# Build and Test
-TODO: Describe and show how to build your code and run the tests. 
+O projeto consiste em um sistema de visão computacional em tempo real, capaz de capturar vídeo e executar detecção de objetos/ pessoas com IA, utilizando o Strategy Design Pattern, permitindo que diferentes modelos de inteligência artificial possam ser utilizados.
 
-# Contribute
-TODO: Explain how other users and developers can contribute to make your code better. 
+## Instalação do Ambiente
 
-If you want to learn more about creating good readme files then refer the following [guidelines](https://docs.microsoft.com/en-us/azure/devops/repos/git/create-a-readme?view=azure-devops). You can also seek inspiration from the below readme files:
-- [ASP.NET Core](https://github.com/aspnet/Home)
-- [Visual Studio Code](https://github.com/Microsoft/vscode)
-- [Chakra Core](https://github.com/Microsoft/ChakraCore)
+1. Instalar Python  
+   Após instalado, certifique-se de que a instalação foi bem sucedida:
+
+```
+python --version
+```
+
+2. Criar o ambiente virtual (venv)  
+   Para evitar conflitos entre bibliotecas, utilizamos um ambiente virtual:
+
+```
+python -m venv venv
+```
+
+Isso criará uma pasta chamada:
+
+```
+venv/
+```
+
+3. Ativar o ambiente virtual  
+   No terminal Windows execute:
+
+```
+venv\Scripts\activate
+```
+
+No terminal Linux execute:
+
+```
+source venv/bin/activate
+```
+
+Após ativar, o terminal ficará assim:
+
+```
+(venv) C:\Users\usuario\projeto>
+```
+
+4. Atualizar o pip  
+   Recomendado atualizar o gerenciador de pacotes:
+
+```
+pip install --upgrade pip
+```
+
+5. Instalar bibliotecas necessárias  
+   Atualmente, o projeto está utilizando as seguintes bibliotecas principais:
+
+- OpenCV
+- YOLO
+- NumPy
+
+Instale todas essas libs acima:
+
+```
+pip install opencv-python
+pip install ultralytics
+pip install numpy
+```
+
+5. Iniciar o projeto  
+   Rode o projeto executando o comando abaixo:
+
+```
+python main.py
+```
