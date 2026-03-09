@@ -1,0 +1,9 @@
+# Cache do python
+__pycache__/
+
+# Modelos de IA
+*.pt
+
+# Ambientes virtuais e env
+venv/
+.env
