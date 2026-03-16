@@ -1,0 +1,12 @@
+ultralytics
+torch
+torchvision
+
+tensorflow
+keras-facenet
+mtcnn
+
+opencv-python
+numpy
+
+psutil
