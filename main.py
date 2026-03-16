@@ -52,6 +52,7 @@ def draw_zone(event, x, y, flags, param):
 def main():
     video_source = get_video_source()
     strategy = choose_strategy()
+    strategy.load_model()
 
     context = DetectionContext(strategy)
 
