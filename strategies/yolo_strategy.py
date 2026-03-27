@@ -3,7 +3,6 @@ from ultralytics import YOLO
 from .base_strategy import IAStrategy
 from .facenet_strategy import FaceNetStrategy
 
-
 class YoloStrategy(IAStrategy):
 
     def __init__(self, model_path="yolo26n.pt", allowed_classes=None):
@@ -128,7 +127,7 @@ class YoloStrategy(IAStrategy):
                 2
             )
 
-        # 🔥 limpeza simples de memória
+        # limpeza simples de memória
         if len(self.recognized_tracks) > 300:
             self.recognized_tracks.clear()
             self.track_faces.clear()

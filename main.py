@@ -3,12 +3,12 @@ from context import DetectionContext
 from strategies.yolo_strategy import YoloStrategy
 import requests
 import getpass
+import threading
 
-ZONE = None
-drawing = False
-start_point = None
-end_point = None
-API_URL = "http://localhost:3001"
+API_URL = "http://192.168.1.102:3001"
+GET_CAMERAS = "http://192.168.1.102:3001/api/edge/cameras"
+GLOBAL_ZONE = (60, 60, 700, 700)
+
 
 def authenticate():
 
@@ -17,10 +17,7 @@ def authenticate():
 
     response = requests.post(
         f"{API_URL}/api/auth/login",
-        json={
-            "email": email,
-            "password": password
-        }
+        json={"email": email, "password": password}
     )
 
     if response.status_code != 200:
@@ -30,134 +27,104 @@ def authenticate():
     data = response.json()
 
     print("Autenticado com sucesso!")
-    print(data)
 
-    return data["user"]
+    return data
 
-def get_video_source():
-    source_input = input(
-        "Digite RTSP/YouTube URL ou ENTER para webcam: "
-    )
 
-    if source_input.strip() == "":
-        print("Usando webcam local...")
-        return 0
+def extract_cameras(api_response):
+    cameras = []
 
-    if "youtube.com" in source_input or "youtu.be" in source_input:
-        print("Carregando stream do YouTube...")
-        try:
-            import yt_dlp
+    for org in api_response.get("organizations", []):
+        for nvr in org.get("nvrs", []):
+            for cam in nvr.get("cameras", []):
 
-            ydl_opts = {
-                'format': 'best[ext=mp4]',
-                'quiet': True
-            }
+                cameras.append({
+                    "id": cam["id"],
+                    "name": cam["name"],
+                    "rtsp": cam["rtsp_url"],
+                    "org": org["name"],
+                    "nvr": nvr["name"]
+                })
 
-            with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-                info = ydl.extract_info(source_input, download=False)
-                video_url = info['url']
+    return cameras
 
-            print("YouTube stream pronto!")
-            return video_url
 
-        except Exception as e:
-            print("Erro ao carregar YouTube:", e)
-            return None
-    
-    print(f"Conectando ao RTSP: {source_input}")
-    return source_input
+def run_camera(cam, token):
 
-def choose_strategy():
-    print("Usando o YoloStrategy")
-    return YoloStrategy(allowed_classes=["person"]) # detectar pessoas
-    # return YoloStrategy(allowed_classes=["dog", "cat"]) # detectar animais
-    # return YoloStrategy(allowed_classes=["door"]) # detectar portas
-    # return YoloStrategy()
-    
-def draw_zone(event, x, y, flags, param):
-    global drawing, start_point, end_point, ZONE
+    print(f"[{cam['name']}] Iniciando...")
 
-    if event == cv2.EVENT_LBUTTONDOWN:
-        drawing = True
-        start_point = (x, y)
+    cap = cv2.VideoCapture(cam["rtsp"])
 
-    elif event == cv2.EVENT_MOUSEMOVE:
-        if drawing:
-            end_point = (x, y)
-
-    elif event == cv2.EVENT_LBUTTONUP:
-        drawing = False
-        end_point = (x, y)
-
-        x1, y1 = start_point
-        x2, y2 = end_point
-
-        ZONE = (min(x1,x2), min(y1,y2), max(x1,x2), max(y1,y2))
-
-        print("Zona definida:", ZONE)
-        
-def get_zone():
-    print("\nDefina a ROI (zona de detecção):")
-    print("Formato: x1 y1 x2 y2")
-
-    try:
-        values = input("Digite os valores: ").split()
-        x1, y1, x2, y2 = map(int, values)
-
-        zone = (
-            min(x1, x2),
-            min(y1, y2),
-            max(x1, x2),
-            max(y1, y2),
-        )
-
-        print("Zona definida:", zone)
-        return zone
-
-    except:
-        print("Entrada inválida. Usando tela inteira.")
-        return None
-
-def main():
-    video_source = get_video_source()
-    strategy = choose_strategy()
+    strategy = YoloStrategy(allowed_classes=["person"])
     strategy.load_model()
-    data = authenticate()
-    zone = get_zone()
-    print(data)
 
     context = DetectionContext(strategy)
 
-    cap = cv2.VideoCapture(video_source)
-    cv2.namedWindow("Strategy Vision App")
-    cv2.setMouseCallback("Strategy Vision App", draw_zone)
-
     if not cap.isOpened():
-        print("Erro ao abrir a fonte de vídeo.")
+        print(f"[{cam['name']}] Erro ao abrir stream")
         return
 
     while True:
         ret, frame = cap.read()
         if not ret:
-            print("Erro ao ler frame.")
-            break
+            print(f"[{cam['name']}] erro ao ler frame")
+            continue
+
+        h, w = frame.shape[:2]
+
+        x1 = min(GLOBAL_ZONE[0], w)
+        y1 = min(GLOBAL_ZONE[1], h)
+        x2 = min(GLOBAL_ZONE[2], w)
+        y2 = min(GLOBAL_ZONE[3], h)
+
+        zone = (x1, y1, x2, y2)
 
         processed_frame = context.execute(frame, zone=zone)
-        
-        if zone is not None:
-            x1, y1, x2, y2 = zone
-            cv2.rectangle(processed_frame, (x1, y1), (x2, y2), (0, 255, 0), 2)
-            
-        # if drawing and start_point and end_point:
-        #     cv2.rectangle(processed_frame, start_point, end_point, (255,255,0), 1)
 
-        cv2.imshow("Strategy Vision App", processed_frame)
+        cv2.rectangle(processed_frame, (x1, y1), (x2, y2), (0, 255, 0), 2)
+        cv2.imshow(f"{cam['name']}", processed_frame)
 
         if cv2.waitKey(1) & 0xFF == ord("q"):
             break
 
     cap.release()
-    cv2.destroyAllWindows()
+
+
+def main():
+
+    # token = authenticate()
+
+    response = requests.get(
+        GET_CAMERAS,
+        headers={"Authorization": f"Bearer 8964cdf00bc23b16"}
+    )
+
+    if response.status_code != 200:
+        print("Erro ao buscar câmeras")
+        print(response.text)
+        return
+
+    api_response = response.json()
+
+    cameras = extract_cameras(api_response)
+
+    print(f"{len(cameras)} câmeras encontradas")
+
+    threads = []
+
+    for cam in cameras:
+
+        t = threading.Thread(
+            target=run_camera,
+            args=(cam, "8964cdf00bc23b16"),
+            daemon=True
+        )
+
+        t.start()
+        threads.append(t)
+
+    for t in threads:
+        t.join()
 
 
 if __name__ == "__main__":
