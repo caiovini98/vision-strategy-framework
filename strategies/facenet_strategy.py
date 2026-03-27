@@ -1,34 +1,52 @@
-import os
 import cv2
 import numpy as np
+import requests
 from mtcnn import MTCNN
 from keras_facenet import FaceNet
 from .base_strategy import IAStrategy
 
-
 class FaceNetStrategy(IAStrategy):
 
-    def __init__(self, db_path="faces_database"):
+    def __init__(self):
 
-        self.db_path = db_path
         self.detector = MTCNN()
         self.embedder = FaceNet()
 
         self.database = {}
 
-    def load_model(self):
-        print("Carregando base de faces no load_model...")
-        
-        for file in os.listdir(self.db_path):
-            path = os.path.join(self.db_path, file)
-            name = os.path.splitext(file)[0]
+    def load_model(self, subjects_data=None):
 
-            img = cv2.imread(path)
+        print("Carregando base de faces via API...")
+
+        self.database.clear()
+
+        if not subjects_data:
+            print("Nenhum subject recebido")
+            return
+
+        for subject in subjects_data.get("subjects", []):
+
+            name = subject.get("name", "Desconhecido")
+
+            images = subject.get("images", [])
+            if not images:
+                continue
+
+            best_image = max(images, key=lambda x: x.get("quality_score", 0))
+
+            url = best_image.get("url")
+            if not url:
+                continue
+
+            img = self._load_image_from_url(url)
 
             if img is None:
                 continue
 
-            faces = self.detector.detect_faces(img)
+            try:
+                faces = self.detector.detect_faces(img)
+            except:
+                continue
 
             if len(faces) == 0:
                 continue
@@ -40,15 +58,35 @@ class FaceNetStrategy(IAStrategy):
 
             face = img[y:y+h, x:x+w]
 
+            if face.size == 0:
+                continue
+
             embedding = self.get_embedding(face)
 
             self.database[name] = embedding
 
         print("Faces carregadas:", list(self.database.keys()))
 
+    def _load_image_from_url(self, url):
+
+        try:
+            response = requests.get(url, timeout=5)
+
+            if response.status_code != 200:
+                return None
+
+            img_array = np.frombuffer(response.content, np.uint8)
+            img = cv2.imdecode(img_array, cv2.IMREAD_COLOR)
+
+            return img
+
+        except Exception as e:
+            print("Erro ao baixar imagem:", e)
+            return None
+
     def get_embedding(self, face):
 
-        face = cv2.resize(face, (160,160))
+        face = cv2.resize(face, (160, 160))
         face = cv2.cvtColor(face, cv2.COLOR_BGR2RGB)
 
         embedding = self.embedder.embeddings([face])[0]
@@ -82,7 +120,7 @@ class FaceNetStrategy(IAStrategy):
         h, w = person_crop.shape[:2]
 
         if w < 80 or h < 80:
-            return [] 
+            return []
 
         try:
             faces = self.detector.detect_faces(person_crop)
@@ -105,6 +143,6 @@ class FaceNetStrategy(IAStrategy):
 
             identity = self.compare(embedding)
 
-            results.append((identity, x, y, x+w, y+h))
+            results.append((identity, x, y, x + w, y + h))
 
         return results

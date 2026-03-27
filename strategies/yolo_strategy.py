@@ -20,13 +20,13 @@ class YoloStrategy(IAStrategy):
         self.frame_id = 0
         self.update_interval = 10  # atualiza face a cada X frames
 
-    def load_model(self):
+    def load_model(self, subjects_data=None):
 
         print("Carregando YOLO...")
         self.model = YOLO(self.model_path)
 
         print("Carregando FaceNet...")
-        self.face_strategy.load_model()
+        self.face_strategy.load_model(subjects_data)
 
     def process_frame(self, frame, zone=None):
 
